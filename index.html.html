@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="ru" data-tide="night">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Remodda studio — Веб-разработка и цифровые витрины</title>
+  <style>
+    /* ===================================================================== */
+    /* БАЗОВЫЕ ТОКЕНЫ ТЕМЫ И ПЕРЕМЕННЫЕ ИНТЕРФЕЙСА                           */
+    /* ===================================================================== */
+    :root {
+      --accent-hex: #22d3ee;
+      --accent-rgb: 34, 211, 238;
+      --glow-power: 0.78;
+      --bg-abyss: #030811;
+      --bg-deep: #061224;
+      --bg-mid: #0a1d37;
+      --panel-bg: rgba(7, 20, 39, 0.72);
+      --panel-bg-strong: rgba(8, 24, 46, 0.88);
+      --panel-border: rgba(var(--accent-rgb), 0.24);
+      --panel-border-hover: rgba(var(--accent-rgb), 0.62);
+      --text-main: #eef7ff;
+      --text-muted: #93b0c9;
+      --text-dim: #66839e;
+      --surface-highlight: rgba(238, 247, 255, 0.05);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    /* Светлее-лунный режим (больше световых бликов в тёмной воде) */
+    html[data-tide="lunar"] {
+      --bg-abyss: #051122;
+      --bg-deep: #091d38;
+      --bg-mid: #102f57;
+      --panel-bg: rgba(11, 31, 58, 0.72);
+      --panel-bg-strong: rgba(13, 37, 68, 0.9);
+      --text-main: #f5fbff;
+      --text-muted: #abc8e0;
+      --surface-highlight: rgba(245, 251, 255, 0.09);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-abyss);
+      color: var(--text-main);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background-color: var(--bg-abyss);
+      color: var(--text-main);
+      line-height: 1.55;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection {
+      background: rgb(var(--accent-rgb));
+      color: #020811;
+    }
+
+    /* ===================================================================== */
+    /* ПОЛНОЭКРАННЫЙ ЖИВОЙ ОКЕАН (CANVAS WALLPAPER)                          */
+    /* ===================================================================== */
+    #ocean-wallpaper {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Тонкая архитектурная сетка поверх воды */
+    .ocean-mesh-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(var(--accent-rgb), 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(var(--accent-rgb), 0.035) 1px, transparent 1px);
+      background-size: 52px 52px;
+      mask-image: radial-gradient(ellipse 85% 85% at 50% 45%, #000 45%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 85% at 50% 45%, #000 45%, transparent 100%);
+    }
+
+    /* ===================================================================== */
+    /* СТРУКТУРА КОНТЕЙНЕРА И СТЕКЛЯННЫЕ ПАНЕЛИ (GLASSMORPHISM)              */
+    /* ===================================================================== */
+    .page-layer {
+      position: relative;
+      z-index: 2;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding: 0 32px;
+      }
+    }
+
+    .glass-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-xl);
+      box-shadow:
+        0 20px 50px -24px rgba(0, 0, 0, 0.78),
+        inset 0 1px 0 var(--surface-highlight);
+      transition:
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.3s ease,
+        box-shadow 0.35s ease,
+        background-color 0.35s ease;
+    }
+
+    .glass-card:hover {
+      border-color: var(--panel-border-hover);
+      box-shadow:
+        0 24px 56px -22px rgba(var(--accent-rgb), calc(0.32 * var(--glow-power))),
+        0 0 calc(20px * var(--glow-power)) rgba(var(--accent-rgb), 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* Кнопки */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 14px;
+      line-height: 1.2;
+      padding: 13px 22px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition:
+        transform 0.22s ease,
+        box-shadow 0.25s ease,
+        background-color 0.25s ease,
+        border-color 0.25s ease,
+        filter 0.22s ease;
+    }
+
+    .btn:active {
+      transform: translateY(0) scale(0.99);
+    }
+
+    .btn-primary {
+      background: rgb(var(--accent-rgb));
+      color: #020811;
+      box-shadow:
+        0 0 calc(22px * var(--glow-power)) rgba(var(--accent-rgb), 0.5),
+        0 10px 26px -10px rgba(var(--accent-rgb), 0.55);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.07);
+      box-shadow:
+        0 0 calc(30px * var(--glow-power)) rgba(var(--accent-rgb), 0.72),
+        0 14px 30px -10px rgba(var(--accent-rgb), 0.65);
+    }
+
+    .btn-ghost {
+      background: rgba(7, 20, 39, 0.65);
+      color: var(--text-main);
+      border-color: rgba(var(--accent-rgb), 0.32);
+      backdrop-filter: blur(12px);
+    }
+
+    .btn-ghost:hover {
+      transform: translateY(-2px);
+      border-color: rgb(var(--accent-rgb));
+      background: rgba(var(--accent-rgb), 0.12);
+    }
+
+    .btn-sm {
+      padding: 9px 14px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+
+    /* ===================================================================== */
+    /* ШАПКА САЙТА                                                           */
+    /* ===================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(3, 8, 17, 0.74);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(var(--accent-rgb), 0.18);
+    }
+
+    .header-inner {
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text-main);
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: rgb(var(--accent-rgb));
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      box-shadow: 0 0 calc(16px * var(--glow-power)) rgba(var(--accent-rgb), 0.25);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .brand-title span {
+      color: rgb(var(--accent-rgb));
+    }
+
+    .main-nav {
+      display: none;
+      align-items: center;
+      gap: 26px;
+    }
+
+    @media (min-width: 860px) {
+      .main-nav {
+        display: flex;
+      }
+    }
+
+    .main-nav a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+
+    .main-nav a:hover {
+      color: rgb(var(--accent-rgb));
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ===================================================================== */
+    /* HERO-СЕКЦИЯ                                                           */
+    /* ===================================================================== */
+    .hero-section {
+      padding: 46px 0 64px;
+    }
+
+    @media (min-width: 900px) {
+      .hero-section {
+        padding: 72px 0 88px;
+      }
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    @media (min-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1.18fr 0.82fr;
+        gap: 44px;
+      }
+    }
+
+    .availability-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(7, 20, 39, 0.72);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      margin-bottom: 20px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgb(var(--accent-rgb));
+      box-shadow: 0 0 12px rgb(var(--accent-rgb));
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(0.8); opacity: 0.45; }
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: clamp(34px, 5.4vw, 62px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-title .accent-glow {
+      display: block;
+      margin-top: 6px;
+      color: rgb(var(--accent-rgb));
+      text-shadow:
+        0 0 calc(20px * var(--glow-power)) rgba(var(--accent-rgb), 0.45),
+        0 0 calc(46px * var(--glow-power)) rgba(var(--accent-rgb), 0.22);
+    }
+
+    .hero-lead {
+      margin: 20px 0 28px;
+      max-width: 600px;
+      font-size: clamp(15px, 1.8vw, 18px);
+      color: var(--text-muted);
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .hero-metrics {
+      margin-top: 34px;
+      padding-top: 22px;
+      border-top: 1px solid rgba(var(--accent-rgb), 0.18);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      max-width: 540px;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: clamp(18px, 2.5vw, 24px);
+      font-weight: 700;
+      color: rgb(var(--accent-rgb));
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Визуальная витрина в правой части Hero */
+    .hero-visual-card {
+      padding: 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-visual-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .hero-artwork-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3.4;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      background: #040d1b;
+    }
+
+    .hero-artwork-frame img,
+    .hero-artwork-frame svg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hero-visual-footer {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* ===================================================================== */
+    /* ОБЩИЕ ЗАГОЛОВКИ СЕКЦИЙ                                                */
+    /* ===================================================================== */
+    .section-block {
+      padding: 58px 0;
+    }
+
+    @media (min-width: 900px) {
+      .section-block {
+        padding: 80px 0;
+      }
+    }
+
+    .section-head {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 34px;
+    }
+
+    @media (min-width: 820px) {
+      .section-head {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgb(var(--accent-rgb));
+      margin: 0 0 6px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: clamp(26px, 3.8vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.12;
+    }
+
+    .section-desc {
+      margin: 0;
+      max-width: 460px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* ===================================================================== */
+    /* СЕКЦИЯ ПРОЕКТОВ                                                       */
+    /* ===================================================================== */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .filter-chip {
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      border: 1px solid rgba(var(--accent-rgb), 0.24);
+      background: rgba(7, 20, 39, 0.65);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .filter-chip:hover {
+      color: var(--text-main);
+      border-color: rgba(var(--accent-rgb), 0.55);
+    }
+
+    .filter-chip.is-active {
+      background: rgb(var(--accent-rgb));
+      color: #020811;
+      border-color: rgb(var(--accent-rgb));
+      font-weight: 700;
+    }
+
+    .projects-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+
+    @media (min-width: 720px) {
+      .projects-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .project-card {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .project-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .project-thumb {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9.5;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(var(--accent-rgb), 0.2);
+      background: #040d1a;
+    }
+
+    .project-thumb img,
+    .project-thumb svg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .project-card:hover .project-thumb img,
+    .project-card:hover .project-thumb svg {
+      transform: scale(1.03);
+    }
+
+    .project-badge-row {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .badge-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: rgba(3, 8, 17, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      color: var(--text-main);
+    }
+
+    .badge-pill--accent {
+      color: rgb(var(--accent-rgb));
+    }
+
+    .project-body {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 14px;
+    }
+
+    .project-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+    }
+
+    .project-summary {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .stack-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .stack-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(var(--accent-rgb), 0.09);
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+      color: var(--text-main);
+    }
+
+    .project-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid rgba(var(--accent-rgb), 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .project-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .project-meta strong {
+      color: rgb(var(--accent-rgb));
+      font-weight: 700;
+    }
+
+    /* ===================================================================== */
+    /* ФОРМАТЫ И СТОИМОСТЬ + ЭТАПЫ РАБОТЫ                                    */
+    /* ===================================================================== */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 820px) {
+      .pricing-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .pricing-card {
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+    }
+
+    .pricing-card--featured {
+      border-color: rgba(var(--accent-rgb), 0.58);
+      box-shadow:
+        0 24px 60px -24px rgba(var(--accent-rgb), 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .price-tag {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 800;
+      color: rgb(var(--accent-rgb));
+    }
+
+    .feature-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .feature-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .feature-list li::before {
+      content: "◆";
+      color: rgb(var(--accent-rgb));
+      font-size: 11px;
+      margin-top: 3px;
+      flex-shrink: 0;
+    }
+
+    .steps-grid {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 980px) {
+      .steps-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .step-card {
+      padding: 20px;
+      border-radius: var(--radius-lg);
+    }
+
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: rgb(var(--accent-rgb));
+      margin-bottom: 8px;
+    }
+
+    /* ===================================================================== */
+    /* ИНТЕРАКТИВНАЯ ФОРМА ЗАЯВКИ И БРИФА                                    */
+    /* ===================================================================== */
+    .brief-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    @media (min-width: 920px) {
+      .brief-layout {
+        grid-template-columns: 1.15fr 0.85fr;
+      }
+    }
+
+    .brief-box {
+      padding: 26px;
+    }
+
+    @media (min-width: 640px) {
+      .brief-box {
+        padding: 32px;
+      }
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 600px) {
+      .form-grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .field-input,
+    .field-select,
+    .field-textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: 1px solid rgba(var(--accent-rgb), 0.25);
+      background: rgba(3, 10, 21, 0.78);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .field-input:focus,
+    .field-select:focus,
+    .field-textarea:focus {
+      outline: none;
+      border-color: rgb(var(--accent-rgb));
+      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.16);
+    }
+
+    .brief-preview-paper {
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      background: rgba(3, 9, 19, 0.84);
+      border: 1px dashed rgba(var(--accent-rgb), 0.38);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+      color: var(--text-main);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .status-toast {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: rgba(var(--accent-rgb), 0.14);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      font-size: 13px;
+      color: var(--text-main);
+      display: none;
+    }
+
+    .status-toast.is-visible {
+      display: block;
+    }
+
+    /* ===================================================================== */
+    /* ПЛАВАЮЩИЙ / ВЫДВИЖНОЙ МОДУЛЬ «СТУДИЯ ТЕМЫ И КАРТИНОК»                 */
+    /* ===================================================================== */
+    .studio-fab {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 45;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 17px;
+      border-radius: 999px;
+      background: var(--panel-bg-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(var(--accent-rgb), 0.52);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow:
+        0 14px 36px -10px rgba(0, 0, 0, 0.85),
+        0 0 calc(20px * var(--glow-power)) rgba(var(--accent-rgb), 0.35);
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+
+    .studio-fab:hover {
+      transform: translateY(-2px);
+      border-color: rgb(var(--accent-rgb));
+    }
+
+    .studio-fab-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgb(var(--accent-rgb));
+      box-shadow: 0 0 10px rgb(var(--accent-rgb));
+    }
+
+    .studio-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 48;
+      background: rgba(2, 6, 14, 0.62);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .studio-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .studio-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(430px, 100vw);
+      z-index: 50;
+      background: rgba(5, 15, 30, 0.94);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-left: 1px solid rgba(var(--accent-rgb), 0.36);
+      box-shadow: -24px 0 60px rgba(0, 0, 0, 0.8);
+      transform: translateX(100%);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .studio-drawer.is-open {
+      transform: translateX(0);
+    }
+
+    .studio-drawer-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid rgba(var(--accent-rgb), 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .studio-drawer-body {
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      flex: 1;
+    }
+
+    .studio-section {
+      padding: 16px;
+      border-radius: var(--radius-lg);
+      background: rgba(9, 25, 48, 0.66);
+      border: 1px solid rgba(var(--accent-rgb), 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .studio-section-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: rgb(var(--accent-rgb));
+    }
+
+    .presets-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .preset-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(3, 10, 21, 0.65);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .preset-item:hover {
+      border-color: rgba(var(--accent-rgb), 0.55);
+    }
+
+    .preset-item.is-active {
+      border-color: rgb(var(--accent-rgb));
+      background: rgba(var(--accent-rgb), 0.14);
+    }
+
+    .preset-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .tide-switch {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      padding: 5px;
+      border-radius: 12px;
+      background: rgba(3, 9, 19, 0.8);
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+    }
+
+    .tide-btn {
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tide-btn.is-active {
+      background: rgb(var(--accent-rgb));
+      color: #020811;
+    }
+
+    .visual-slot-card {
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(3, 9, 19, 0.72);
+      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .visual-slot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .file-upload-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: rgba(var(--accent-rgb), 0.14);
+      border: 1px solid rgba(var(--accent-rgb), 0.36);
+      color: rgb(var(--accent-rgb));
+      cursor: pointer;
+    }
+
+    .file-upload-label input {
+      display: none;
+    }
+
+    /* ===================================================================== */
+    /* МОДАЛЬНОЕ ОКНО ПОДРОБНОГО ПРОСМОТРА КЕЙСА                            */
+    /* ===================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 14, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-overlay.is-open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: min(720px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      background: rgba(6, 18, 36, 0.96);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.9);
+    }
+
+    .modal-art {
+      width: 100%;
+      aspect-ratio: 16 / 8.5;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      margin: 16px 0;
+    }
+
+    .modal-art img,
+    .modal-art svg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* ===================================================================== */
+    /* REVEAL-АНИМАЦИИ ПРИ ПРОКРУТКЕ                                         */
+    /* ===================================================================== */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition:
+        opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+      .pulse-dot { animation: none !important; }
+    }
+
+    /* Подвал */
+    .site-footer {
+      border-top: 1px solid rgba(var(--accent-rgb), 0.18);
+      background: rgba(2, 6, 14, 0.85);
+      padding: 28px 0 84px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 720px) {
+      .footer-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 0;
+      }
+      .site-footer {
+        padding-bottom: 34px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ПОЛНОЭКРАННЫЙ ЖИВОЙ ОКЕАН (CANVAS) -->
+  <canvas id="ocean-wallpaper" aria-hidden="true"></canvas>
+  <div class="ocean-mesh-overlay" aria-hidden="true"></div>
+
+  <!-- ОСНОВНОЙ ИНТЕРФЕЙС СТРАНИЦЫ -->
+  <div class="page-layer">
+    <!-- ШАПКА -->
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#" class="brand">
+          <span class="brand-mark">//RS</span>
+          <span class="brand-title">Remodda <span>studio</span></span>
+        </a>
+
+        <nav class="main-nav" aria-label="Основная навигация">
+          <a href="#projects">Проекты</a>
+          <a href="#pricing">Форматы и цены</a>
+          <a href="#process">Этапы</a>
+          <a href="#brief">Заявка</a>
+        </nav>
+
+        <div class="header-actions">
+          <button type="button" id="header-studio-btn" class="btn btn-ghost btn-sm">
+            Студия темы
+          </button>
+          <a href="#brief" class="btn btn-primary btn-sm">Обсудить сайт</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO-СЕКЦИЯ -->
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div class="reveal">
+            <div class="availability-pill">
+              <span class="pulse-dot"></span>
+              <span>СВОБОДЕН ДЛЯ НОВЫХ ПРОЕКТОВ · СРОК ЗАПУСКА ОТ 2 ДНЕЙ</span>
+            </div>
+
+            <h1 class="hero-title">
+              Сайты с характером,
+              <span class="accent-glow">собранные на глубине кода</span>
+            </h1>
+
+            <p class="hero-lead">
+              Создаю быстрые одностраничные сайты, портфолио и посадочные страницы для малого бизнеса,
+              мастеров и локальных брендов. Чёткая структура, плавная анимация, адаптив под каждый смартфон
+              и понятная цена без лишней бюрократии.
+            </p>
+
+            <div class="hero-cta-row">
+              <a href="#projects" class="btn btn-primary">Смотреть избранные проекты</a>
+              <a href="#brief" class="btn btn-ghost">Рассчитать заявку</a>
+            </div>
+
+            <div class="hero-metrics">
+              <div>
+                <div class="metric-val">2–5 дней</div>
+                <div class="metric-label">запуск под ключ</div>
+              </div>
+              <div>
+                <div class="metric-val">100%</div>
+                <div class="metric-label">адаптив под мобильные</div>
+              </div>
+              <div>
+                <div class="metric-val">от 2 500 ₽</div>
+                <div class="metric-label">прозрачный старт</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ВИЗУАЛЬНАЯ КАРТОЧКА HERO (ОБЛОЖКА МЕНЯЕТСЯ В СТУДИИ ТЕМЫ И КАРТИНОК) -->
+          <div class="glass-card hero-visual-card reveal">
+            <div class="hero-visual-top">
+              <span>ВИТРИНА // REMODDA STUDIO</span>
+              <span id="hero-art-status" style="color: rgb(var(--accent-rgb));">СЦЕНА: БЕЗДНА</span>
+            </div>
+
+            <div id="hero-artwork-container" class="hero-artwork-frame"></div>
+
+            <div class="hero-visual-footer">
+              <div style="font-size: 12px; color: var(--text-muted);">
+                Акцент интерфейса: <strong id="hero-accent-hex" style="color: rgb(var(--accent-rgb)); font-family: var(--font-mono);">#22D3EE</strong>
+              </div>
+              <button type="button" id="hero-customize-trigger" class="btn btn-ghost btn-sm">
+                Сменить цвет и картинку
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ИЗБРАННЫЕ ПРОЕКТЫ -->
+      <section id="projects" class="section-block">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <p class="eyebrow">Портфолио · Живые кейсы</p>
+              <h2 class="section-title">Избранные проекты</h2>
+            </div>
+            <p class="section-desc">
+              Нажмите «Подробнее о кейсе» на любой карточке, чтобы увидеть задачу, решение и состав работ.
+              Обложку каждого проекта можно заменить в «Студии темы и картинок».
+            </p>
+          </div>
+
+          <div class="filter-bar reveal" role="group" aria-label="Фильтр проектов">
+            <button type="button" class="filter-chip is-active" data-project-filter="all">Все проекты (4)</button>
+            <button type="button" class="filter-chip" data-project-filter="service">Услуги и салоны</button>
+            <button type="button" class="filter-chip" data-project-filter="concept">Концепт и промо</button>
+            <button type="button" class="filter-chip" data-project-filter="expert">Эксперты и обучение</button>
+          </div>
+
+          <div id="projects-grid" class="projects-grid"></div>
+        </div>
+      </section>
+
+      <!-- ФОРМАТЫ И СТОИМОСТЬ -->
+      <section id="pricing" class="section-block">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <p class="eyebrow">Прозрачные условия</p>
+              <h2 class="section-title">Форматы и стоимость</h2>
+            </div>
+            <p class="section-desc">
+              Фиксированная цена до начала работы. Помогаю подготовить тексты, подобрать структуру и выложить готовый сайт в сеть.
+            </p>
+          </div>
+
+          <div class="pricing-grid">
+            <article class="glass-card pricing-card reveal">
+              <div style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);">01 · БЫСТРЫЙ СТАРТ</div>
+              <h3 style="margin: 0; font-size: 22px;">Сайт-визитка</h3>
+              <div class="price-tag">2 500 ₽</div>
+              <p style="margin: 0; font-size: 14px; color: var(--text-muted);">
+                Аккуратная страница для мастера, репетитора, студии или локальной точки с услугами и быстрой записью.
+              </p>
+              <ul class="feature-list">
+                <li>Главный экран, прайс-лист и контакты</li>
+                <li>Кнопки перехода в Telegram / WhatsApp / звонок</li>
+                <li>Полная адаптация под смартфоны</li>
+                <li>Срок сборки: 1–2 дня</li>
+              </ul>
+              <div style="margin-top: auto; padding-top: 8px;">
+                <button type="button" class="btn btn-ghost" style="width: 100%;" data-select-plan="Сайт-визитка (2 500 ₽)">
+                  Выбрать формат
+                </button>
+              </div>
+            </article>
+
+            <article class="glass-card pricing-card pricing-card--featured reveal">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-family: var(--font-mono); font-size: 12px; color: rgb(var(--accent-rgb));">02 · ОПТИМАЛЬНЫЙ</span>
+                <span class="badge-pill badge-pill--accent">Популярный</span>
+              </div>
+              <h3 style="margin: 0; font-size: 22px;">Продающий лендинг</h3>
+              <div class="price-tag">4 500 ₽</div>
+              <p style="margin: 0; font-size: 14px; color: var(--text-muted);">
+                Полноценная презентация услуги или продукта с интерактивом, калькулятором/выбором тарифов и формой заявки.
+              </p>
+              <ul class="feature-list">
+                <li>5–7 продуманных смысловых блоков</li>
+                <li>Плавные анимации и интерактивные карточки</li>
+                <li>Форма заявки с удобным сбором данных</li>
+                <li>Срок сборки: 3–4 дня</li>
+              </ul>
+              <div style="margin-top: auto; padding-top: 8px;">
+                <button type="button" class="btn btn-primary" style="width: 100%;" data-select-plan="Продающий лендинг (4 500 ₽)">
+                  Выбрать формат
+                </button>
+              </div>
+            </article>
+
+            <article class="glass-card pricing-card reveal">
+              <div style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);">03 · ОБНОВЛЕНИЕ</div>
+              <h3 style="margin: 0; font-size: 22px;">Редизайн и пересборка</h3>
+              <div class="price-tag">3 500 ₽</div>
+              <p style="margin: 0; font-size: 14px; color: var(--text-muted);">
+                Обновляю устаревшую страницу: чищу визуальный шум, ускоряю загрузку и привожу мобильную версию в порядок.
+              </p>
+              <ul class="feature-list">
+                <li>Современная сетка, контраст и типографика</li>
+                <li>Перенос текущих текстов, фото и контактов</li>
+                <li>Улучшение навигации и точек конверсии</li>
+                <li>Срок сборки: 2–3 дня</li>
+              </ul>
+              <div style="margin-top: auto; padding-top: 8px;">
+                <button type="button" class="btn btn-ghost" style="width: 100%;" data-select-plan="Редизайн и пересборка (3 500 ₽)">
+                  Выбрать формат
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <!-- ЭТАПЫ РАБОТЫ -->
+          <div id="process" style="margin-top: 56px;">
+            <p class="eyebrow reveal">Понятный процесс</p>
+            <h3 class="section-title reveal" style="font-size: clamp(22px, 3vw, 32px);">Этапы работы</h3>
+            <div class="steps-grid">
+              <div class="glass-card step-card reveal">
+                <div class="step-num">ЭТАП 01</div>
+                <h4 style="margin: 0 0 6px; font-size: 17px;">Короткий бриф</h4>
+                <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+                  Фиксируем задачу, целевое действие клиента, список услуг и пожелания по настроению сайта.
+                </p>
+              </div>
+              <div class="glass-card step-card reveal">
+                <div class="step-num">ЭТАП 02</div>
+                <h4 style="margin: 0 0 6px; font-size: 17px;">Прототип и стиль</h4>
+                <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+                  Собираю структуру экранов, подбираю палитру и акценты, чтобы страница выглядела цельно и дорого.
+                </p>
+              </div>
+              <div class="glass-card step-card reveal">
+                <div class="step-num">ЭТАП 03</div>
+                <h4 style="margin: 0 0 6px; font-size: 17px;">Сборка и интерактив</h4>
+                <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+                  Верстаю чистый адаптивный код, добавляю плавные переходы и проверяю на телефоне и компьютере.
+                </p>
+              </div>
+              <div class="glass-card step-card reveal">
+                <div class="step-num">ЭТАП 04</div>
+                <h4 style="margin: 0 0 6px; font-size: 17px;">Передача и запуск</h4>
+                <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+                  Вносим финальные правки, передаю готовые файлы и помогаю разместить сайт по рабочей ссылке.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ИНТЕРАКТИВНАЯ ФОРМА ЗАЯВКИ И БРИФА -->
+      <section id="brief" class="section-block">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <p class="eyebrow">Старт сотрудничества · Remodda studio</p>
+              <h2 class="section-title">Заявка и конструктор брифа</h2>
+            </div>
+            <p class="section-desc">
+              Заполните поля — справа сразу сформируется аккуратный текст заявки, который можно скопировать в один клик и отправить в мессенджер.
+            </p>
+          </div>
+
+          <div class="brief-layout">
+            <form id="brief-form" class="glass-card brief-box reveal">
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="client-name">Ваше имя</label>
+                  <input class="field-input" id="client-name" type="text" placeholder="Например, Алексей" required />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="client-contact">Telegram или телефон</label>
+                  <input class="field-input" id="client-contact" type="text" placeholder="@username или +7 (900) 000-00-00" required />
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="project-type">Тип проекта</label>
+                  <select class="field-select" id="project-type">
+                    <option value="Сайт-визитка (2 500 ₽)">Сайт-визитка (2 500 ₽)</option>
+                    <option value="Продающий лендинг (4 500 ₽)" selected>Продающий лендинг (4 500 ₽)</option>
+                    <option value="Редизайн и пересборка (3 500 ₽)">Редизайн и пересборка (3 500 ₽)</option>
+                    <option value="Индивидуальная задача">Индивидуальная задача</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="project-niche">Ниша / сфера бизнеса</label>
+                  <input class="field-input" id="project-niche" type="text" placeholder="Салон, автосервис, репетитор, студия..." />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-notes">Что важно учесть на сайте</label>
+                <textarea class="field-textarea" id="project-notes" rows="3" placeholder="Например: нужен прайс услуг, фото работ, кнопка записи в Telegram и тёмный стиль..."></textarea>
+              </div>
+
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 8px;">
+                <button type="submit" class="btn btn-primary">Сформировать заявку</button>
+                <button type="button" id="copy-brief-btn" class="btn btn-ghost">Скопировать текст брифа</button>
+              </div>
+
+              <div id="brief-toast" class="status-toast" role="status" aria-live="polite"></div>
+            </form>
+
+            <aside class="glass-card brief-box reveal" style="display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span class="eyebrow" style="margin: 0;">Предпросмотр брифа</span>
+                <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);">LIVE</span>
+              </div>
+              <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+                Текст обновляется автоматически по мере заполнения формы:
+              </p>
+              <div id="brief-live-preview" class="brief-preview-paper"></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ПОДВАЛ -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong style="color: var(--text-main); letter-spacing: 0.08em;">Remodda studio</strong>
+          <span style="margin-left: 10px;">Веб-разработка одностраничных сайтов и цифровых витрин</span>
+        </div>
+        <div style="font-family: var(--font-mono); font-size: 12px;">
+          © <span id="current-year"></span> Remodda studio · Все права защищены
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ПЛАВАЮЩАЯ КНОПКА И ВЫДВИЖНАЯ ПАНЕЛЬ «СТУДИЯ ТЕМЫ И КАРТИНОК»          -->
+  <!-- ===================================================================== -->
+  <button type="button" id="studio-fab-btn" class="studio-fab" aria-haspopup="dialog" aria-controls="studio-drawer">
+    <span class="studio-fab-swatch"></span>
+    <span>Студия темы и картинок</span>
+  </button>
+
+  <div id="studio-backdrop" class="studio-backdrop"></div>
+
+  <aside id="studio-drawer" class="studio-drawer" role="dialog" aria-modal="true" aria-labelledby="studio-drawer-title">
+    <div class="studio-drawer-head">
+      <div>
+        <div style="font-family: var(--font-mono); font-size: 11px; color: rgb(var(--accent-rgb));">НАСТРОЙКА ВИТРИНЫ</div>
+        <h2 id="studio-drawer-title" style="margin: 2px 0 0; font-size: 17px; font-weight: 700;">Студия темы и картинок</h2>
+      </div>
+      <button type="button" id="close-studio-btn" class="btn btn-ghost btn-sm" aria-label="Закрыть панель">✕</button>
+    </div>
+
+    <div class="studio-drawer-body">
+      <!-- 1. ЦВЕТ ИНТЕРФЕЙСА И ПРЕСЕТЫ -->
+      <section class="studio-section">
+        <h3 class="studio-section-title">1. Цвет интерфейса и свечение</h3>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+          <div>
+            <div style="font-size: 13px; font-weight: 600;">Произвольный акцент</div>
+            <div id="studio-hex-label" style="font-family: var(--font-mono); font-size: 12px; color: rgb(var(--accent-rgb));">#22D3EE</div>
+          </div>
+          <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input
+              id="studio-color-input"
+              type="color"
+              value="#22d3ee"
+              aria-label="Выбрать любой цвет интерфейса"
+              style="width: 44px; height: 36px; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; background: transparent; cursor: pointer;"
+            />
+          </label>
+        </div>
+
+        <div class="presets-list" id="studio-presets-list"></div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; margin-bottom: 6px;">
+            <span>Сила неонового свечения</span>
+            <span id="studio-glow-label" style="color: rgb(var(--accent-rgb));">78%</span>
+          </div>
+          <input
+            id="studio-glow-range"
+            type="range"
+            min="20"
+            max="130"
+            value="78"
+            style="width: 100%; accent-color: rgb(var(--accent-rgb)); cursor: pointer;"
+          />
+        </div>
+
+        <div>
+          <div style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">
+            Освещение океана
+          </div>
+          <div class="tide-switch" role="group" aria-label="Режим освещения океана">
+            <button type="button" class="tide-btn is-active" data-tide-mode="night">Глубокая ночь</button>
+            <button type="button" class="tide-btn" data-tide-mode="lunar">Лунный прилив</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. УПРАВЛЕНИЕ КАРТИНКАМИ И ОБЛОЖКАМИ -->
+      <section class="studio-section">
+        <h3 class="studio-section-title">2. Картинки и обложки сайта</h3>
+        <p style="margin: 0; font-size: 12px; color: var(--text-muted);">
+          Переключайте встроенные художественные океанические сцены или загрузите свои изображения для главного экрана и карточек проектов (сохраняются в браузере).
+        </p>
+
+        <div id="visual-slots-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
+      </section>
+
+      <button type="button" id="reset-studio-btn" class="btn btn-ghost" style="width: 100%;">
+        Сбросить тему и картинки по умолчанию
+      </button>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- МОДАЛЬНОЕ ОКНО ДЕТАЛЕЙ КЕЙСА                                          -->
+  <!-- ===================================================================== -->
+  <div id="case-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-case-title">
+    <div class="modal-dialog">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <span id="modal-case-category" class="eyebrow" style="margin: 0;">КЕЙС</span>
+        <button type="button" id="close-case-modal" class="btn btn-ghost btn-sm" aria-label="Закрыть окно">✕</button>
+      </div>
+      <h3 id="modal-case-title" style="margin: 8px 0 0; font-size: 26px;"></h3>
+      <div id="modal-case-art" class="modal-art"></div>
+      <p id="modal-case-desc" style="margin: 0 0 14px; font-size: 15px; color: var(--text-muted);"></p>
+      <div id="modal-case-highlights" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 18px;"></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;">
+        <div id="modal-case-meta" style="font-family: var(--font-mono); font-size: 13px; color: rgb(var(--accent-rgb));"></div>
+        <button type="button" id="modal-order-similar" class="btn btn-primary btn-sm">Заказать похожий сайт</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- СКРИПТ: ЖИВОЙ ОКЕАН (CANVAS), СТУДИЯ ТЕМЫ И КАРТИНОК, ПРОЕКТЫ И БРИФ   -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ------------------------------------------------------------------- */
+      /* 1. КОНФИГУРАЦИЯ ПРЕСЕТОВ, SVG-СЦЕН И ПРОЕКТОВ ПОРТФОЛИО             */
+      /* ------------------------------------------------------------------- */
+      const STORAGE_KEY = 'abyssal_studio_state_v1';
+
+      const COLOR_PRESETS = [
+        { id: 'abyss-cyan', name: 'Бездна Циан', hex: '#22d3ee' },
+        { id: 'bio-emerald', name: 'Биолюминесцентный Изумруд', hex: '#10b981' },
+        { id: 'electric-indigo', name: 'Электрик Индиго', hex: '#818cf8' },
+        { id: 'coral-neon', name: 'Коралловый Неон', hex: '#fb7185' },
+        { id: 'lunar-pearl', name: 'Лунный Перламутр', hex: '#e2e8f0' }
+      ];
+
+      /* Встроенные художественные океанические SVG-сцены (работают автономно) */
+      const ARTWORK_SCENES = [
+        {
+          id: 'abyss-rays',
+          label: 'Бездна и лучи',
+          render: (hex) => `
+            <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g-sky-1" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0b2847"/>
+                  <stop offset="55%" stop-color="#051326"/>
+                  <stop offset="100%" stop-color="#020811"/>
+                </linearGradient>
+                <radialGradient id="g-glow-1" cx="50%" cy="15%" r="65%">
+                  <stop offset="0%" stop-color="${hex}" stop-opacity="0.48"/>
+                  <stop offset="100%" stop-color="${hex}" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="800" height="500" fill="url(#g-sky-1)"/>
+              <rect width="800" height="500" fill="url(#g-glow-1)"/>
+              <polygon points="180,0 290,0 410,500 120,500" fill="${hex}" opacity="0.09"/>
+              <polygon points="430,0 560,0 690,500 390,500" fill="${hex}" opacity="0.07"/>
+              <path d="M0,330 Q200,295 400,335 T800,320 L800,500 L0,500 Z" fill="#041020"/>
+              <path d="M0,330 Q200,295 400,335 T800,320" fill="none" stroke="${hex}" stroke-width="2.5" opacity="0.7"/>
+              <path d="M0,390 Q220,425 440,385 T800,395 L800,500 L0,500 Z" fill="#020812"/>
+              <circle cx="560" cy="185" r="34" fill="none" stroke="${hex}" stroke-width="1.6" opacity="0.65"/>
+              <circle cx="560" cy="185" r="6" fill="${hex}"/>
+              <circle cx="230" cy="240" r="4" fill="${hex}" opacity="0.8"/>
+              <circle cx="640" cy="270" r="3" fill="#eef7ff" opacity="0.7"/>
+            </svg>`
+        },
+        {
+          id: 'jelly-drift',
+          label: 'Медузы в глубине',
+          render: (hex) => `
+            <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g-sky-2" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#040e1d"/>
+                  <stop offset="50%" stop-color="#081f3b"/>
+                  <stop offset="100%" stop-color="#020710"/>
+                </linearGradient>
+              </defs>
+              <rect width="800" height="500" fill="url(#g-sky-2)"/>
+              <circle cx="400" cy="210" r="190" fill="${hex}" opacity="0.1"/>
+              <path d="M310,220 C310,145 490,145 490,220 C455,235 345,235 310,220 Z" fill="${hex}" fill-opacity="0.22" stroke="${hex}" stroke-width="2.5"/>
+              <path d="M345,228 Q330,300 352,365 M382,232 Q395,310 376,385 M418,232 Q405,315 426,380 M455,228 Q470,295 448,360" fill="none" stroke="${hex}" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+              <path d="M160,155 C160,118 245,118 245,155 C225,163 180,163 160,155 Z" fill="${hex}" fill-opacity="0.16" stroke="${hex}" stroke-width="1.6"/>
+              <path d="M185,161 Q178,205 190,238 M218,161 Q225,205 212,238" fill="none" stroke="${hex}" stroke-width="1.4" opacity="0.6"/>
+              <circle cx="610" cy="140" r="5" fill="${hex}" opacity="0.85"/>
+              <circle cx="645" cy="290" r="3.5" fill="#eef7ff" opacity="0.65"/>
+              <circle cx="135" cy="340" r="4.5" fill="${hex}" opacity="0.6"/>
+            </svg>`
+        },
+        {
+          id: 'coral-ridge',
+          label: 'Рифовый хребет',
+          render: (hex) => `
+            <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <rect width="800" height="500" fill="#040c18"/>
+              <ellipse cx="400" cy="80" rx="340" ry="130" fill="${hex}" opacity="0.16"/>
+              <path d="M0,260 L140,210 L290,275 L460,195 L630,255 L800,205 L800,500 L0,500 Z" fill="#07182e"/>
+              <path d="M0,260 L140,210 L290,275 L460,195 L630,255 L800,205" fill="none" stroke="${hex}" stroke-width="2" opacity="0.55"/>
+              <path d="M0,355 Q190,315 390,360 T800,340 L800,500 L0,500 Z" fill="#030913"/>
+              <path d="M0,355 Q190,315 390,360 T800,340" fill="none" stroke="${hex}" stroke-width="2.5" opacity="0.85"/>
+              <rect x="70" y="64" width="170" height="8" rx="4" fill="${hex}" opacity="0.65"/>
+              <rect x="70" y="84" width="110" height="6" rx="3" fill="#eef7ff" opacity="0.35"/>
+            </svg>`
+        },
+        {
+          id: 'sonar-grid',
+          label: 'Сонар и горизонт',
+          render: (hex) => `
+            <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <rect width="800" height="500" fill="#030914"/>
+              <circle cx="400" cy="250" r="175" fill="none" stroke="${hex}" stroke-width="1.3" opacity="0.28"/>
+              <circle cx="400" cy="250" r="120" fill="none" stroke="${hex}" stroke-width="1.5" opacity="0.45"/>
+              <circle cx="400" cy="250" r="64" fill="${hex}" fill-opacity="0.1" stroke="${hex}" stroke-width="2"/>
+              <line x1="160" y1="250" x2="640" y2="250" stroke="${hex}" stroke-width="1.2" opacity="0.35"/>
+              <line x1="400" y1="55" x2="400" y2="445" stroke="${hex}" stroke-width="1.2" opacity="0.35"/>
+              <path d="M250,330 Q325,280 400,320 T550,295" fill="none" stroke="#eef7ff" stroke-width="2.5" opacity="0.8"/>
+              <circle cx="485" cy="185" r="7" fill="${hex}"/>
+            </svg>`
+        }
+      ];
+
+      const PROJECTS_DATA = [
+        {
+          id: 'krona-salon',
+          slotKey: 'project_0',
+          category: 'service',
+          categoryLabel: 'Услуги и салоны',
+          title: 'КРОНА — Парикмахерская и студия стрижек',
+          summary: 'Одностраничный сайт локального салона с интерактивным выбором услуги, автоподстановкой в форму записи и спокойной типографикой.',
+          stack: ['HTML5', 'CSS Grid', 'Vanilla JS', 'Адаптив'],
+          duration: '2 дня',
+          price: '3 000 ₽',
+          defaultScene: 'coral-ridge',
+          highlights: [
+            'Клик по услуге автоматически подставляет цену и время в форму заявки',
+            'Удобные кнопки быстрой связи с телефона без лишних переходов',
+            'Лёгкая загрузка без тяжёлых фреймворков'
+          ]
+        },
+        {
+          id: 'pelagic-concept',
+          slotKey: 'project_1',
+          category: 'concept',
+          categoryLabel: 'Концепт и промо',
+          title: 'PELAGIC — Океанический промо-лендинг',
+          summary: 'Атмосферная витрина с переключением световых глубин, многослойными волнами и живой кастомизацией акцента.',
+          stack: ['Canvas 2D', 'CSS Variables', 'Motion UI', 'localStorage'],
+          duration: '3 дня',
+          price: '4 500 ₽',
+          defaultScene: 'jelly-drift',
+          highlights: [
+            'Переключатель световых режимов и палитры прямо в интерфейсе',
+            'Плавные волновые контуры и световые лучи глубины',
+            'Оптимизация под сенсорные экраны и reduced-motion'
+          ]
+        },
+        {
+          id: 'mentor-hub',
+          slotKey: 'project_2',
+          category: 'expert',
+          categoryLabel: 'Эксперты и обучение',
+          title: 'ВЕКТОР — Сайт репетитора и мини-курсов',
+          summary: 'Структурированная посадочная страница с программой занятий, форматами подготовки и быстрой записью на пробный урок.',
+          stack: ['Semantic HTML', 'Flex/Grid', 'JS-фильтры', 'SEO-база'],
+          duration: '2 дня',
+          price: '2 500 ₽',
+          defaultScene: 'sonar-grid',
+          highlights: [
+            'Понятное сравнение индивидуального и группового формата',
+            'Блок ответов на частые вопросы родителей и учеников',
+            'Быстрый переход в мессенджер с готовым шаблоном сообщения'
+          ]
+        },
+        {
+          id: 'auto-detailing',
+          slotKey: 'project_3',
+          category: 'service',
+          categoryLabel: 'Услуги и салоны',
+          title: 'NORD DETAIL — Студия детейлинга и ухода',
+          summary: 'Тёмный контрастный лендинг с калькулятором пакетов ухода за авто, галереей этапов и мгновенным расчётом стоимости.',
+          stack: ['HTML/CSS', 'Interactive Calc', 'Glass UI', 'Mobile First'],
+          duration: '4 дня',
+          price: '4 500 ₽',
+          defaultScene: 'abyss-rays',
+          highlights: [
+            'Интерактивный подбор комплекса услуг под класс автомобиля',
+            'Контрастная тёмная подача с акцентными индикаторами',
+            'Высокая скорость открытия при мобильном интернете'
+          ]
+        }
+      ];
+
+      /* ------------------------------------------------------------------- */
+      /* 2. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И СОХРАНЕНИЕ В LOCALSTORAGE                 */
+      /* ------------------------------------------------------------------- */
+      const DEFAULT_STATE = {
+        accentHex: '#22d3ee',
+        glowPower: 78,
+        tideMode: 'night',
+        visuals: {
+          hero: { mode: 'scene', sceneId: 'abyss-rays', customDataUrl: '' },
+          project_0: { mode: 'scene', sceneId: 'coral-ridge', customDataUrl: '' },
+          project_1: { mode: 'scene', sceneId: 'jelly-drift', customDataUrl: '' },
+          project_2: { mode: 'scene', sceneId: 'sonar-grid', customDataUrl: '' },
+          project_3: { mode: 'scene', sceneId: 'abyss-rays', customDataUrl: '' }
+        }
+      };
+
+      let appState = structuredClone(DEFAULT_STATE);
+      let activeProjectFilter = 'all';
+
+      function hexToRgbString(hex) {
+        let clean = String(hex || '').trim().replace('#', '');
+        if (clean.length === 3) {
+          clean = clean.split('').map((c) => c + c).join('');
+        }
+        if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '34, 211, 238';
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `${r}, ${g}, ${b}`;
+      }
+
+      function normalizeHex(hex) {
+        let clean = String(hex || '').trim();
+        if (!clean.startsWith('#')) clean = '#' + clean;
+        if (/^#[0-9a-fA-F]{3}$/.test(clean)) {
+          const [r, g, b] = clean.slice(1).split('');
+          return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+        }
+        return /^#[0-9a-fA-F]{6}$/.test(clean) ? clean.toLowerCase() : '#22d3ee';
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.accentHex) appState.accentHex = normalizeHex(parsed.accentHex);
+            if (typeof parsed.glowPower === 'number') {
+              appState.glowPower = Math.min(130, Math.max(20, parsed.glowPower));
+            }
+            if (parsed.tideMode === 'night' || parsed.tideMode === 'lunar') {
+              appState.tideMode = parsed.tideMode;
+            }
+            if (parsed.visuals && typeof parsed.visuals === 'object') {
+              Object.keys(DEFAULT_STATE.visuals).forEach((key) => {
+                if (parsed.visuals[key]) {
+                  appState.visuals[key] = {
+                    ...DEFAULT_STATE.visuals[key],
+                    ...parsed.visuals[key]
+                  };
+                }
+              });
+            }
+          }
+        } catch (err) {
+          // Игнорируем ошибку доступа к localStorage
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (err) {
+          // Если изображение слишком крупное для localStorage — оставляем в текущей сессии
+        }
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* 3. РЕНДЕР ОБЛОЖЕК (ВСТРОЕННАЯ SVG-СЦЕНА ИЛИ ЗАГРУЖЕННОЕ ФОТО)       */
+      /* ------------------------------------------------------------------- */
+      function getVisualMarkup(slotKey, altText) {
+        const slot = appState.visuals[slotKey] || DEFAULT_STATE.visuals[slotKey];
+        if (slot && slot.mode === 'custom' && slot.customDataUrl) {
+          return `<img src="${slot.customDataUrl}" alt="${altText}" />`;
+        }
+        const sceneId = (slot && slot.sceneId) || 'abyss-rays';
+        const scene = ARTWORK_SCENES.find((s) => s.id === sceneId) || ARTWORK_SCENES[0];
+        return scene.render(appState.accentHex);
+      }
+
+      function refreshHeroArtwork() {
+        const container = document.getElementById('hero-artwork-container');
+        const statusEl = document.getElementById('hero-art-status');
+        if (!container) return;
+
+        container.innerHTML = getVisualMarkup('hero', 'Обложка студии Remodda studio');
+        const slot = appState.visuals.hero;
+        if (statusEl) {
+          if (slot.mode === 'custom' && slot.customDataUrl) {
+            statusEl.textContent = 'СЦЕНА: СВОЁ ФОТО';
+          } else {
+            const sc = ARTWORK_SCENES.find((s) => s.id === slot.sceneId) || ARTWORK_SCENES[0];
+            statusEl.textContent = `СЦЕНА: ${sc.label.toUpperCase()}`;
+          }
+        }
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* 4. РЕНДЕР ПРОЕКТОВ И МОДАЛЬНОГО ОКНА КЕЙСА                          */
+      /* ------------------------------------------------------------------- */
+      function renderProjects() {
+        const grid = document.getElementById('projects-grid');
+        if (!grid) return;
+
+        const filtered =
+          activeProjectFilter === 'all'
+            ? PROJECTS_DATA
+            : PROJECTS_DATA.filter((p) => p.category === activeProjectFilter);
+
+        grid.innerHTML = filtered
+          .map(
+            (proj) => `
+            <article class="glass-card project-card reveal is-visible">
+              <div class="project-thumb">
+                ${getVisualMarkup(proj.slotKey, proj.title)}
+                <div class="project-badge-row">
+                  <span class="badge-pill">${proj.categoryLabel}</span>
+                  <span class="badge-pill badge-pill--accent">${proj.duration}</span>
+                </div>
+              </div>
+              <div class="project-body">
+                <h3 class="project-title">${proj.title}</h3>
+                <p class="project-summary">${proj.summary}</p>
+                <div class="stack-tags">
+                  ${proj.stack.map((tag) => `<span class="stack-tag">${tag}</span>`).join('')}
+                </div>
+                <div class="project-footer">
+                  <div class="project-meta">Ориентир: <strong>${proj.price}</strong></div>
+                  <button type="button" class="btn btn-ghost btn-sm" data-open-case="${proj.id}">
+                    Подробнее о кейсе
+                  </button>
+                </div>
+              </div>
+            </article>
+          `
+          )
+          .join('');
+      }
+
+      const caseModalEl = document.getElementById('case-modal');
+      let currentModalProject = null;
+
+      function openCaseModal(projectId) {
+        const proj = PROJECTS_DATA.find((p) => p.id === projectId);
+        if (!proj || !caseModalEl) return;
+        currentModalProject = proj;
+
+        document.getElementById('modal-case-category').textContent = proj.categoryLabel;
+        document.getElementById('modal-case-title').textContent = proj.title;
+        document.getElementById('modal-case-art').innerHTML = getVisualMarkup(proj.slotKey, proj.title);
+        document.getElementById('modal-case-desc').textContent = proj.summary;
+        document.getElementById('modal-case-meta').textContent = `Срок: ${proj.duration} · Стоимость: ${proj.price}`;
+
+        const highlightsEl = document.getElementById('modal-case-highlights');
+        highlightsEl.innerHTML = proj.highlights
+          .map(
+            (item) => `
+            <div style="padding: 12px; border-radius: 12px; background: rgba(3, 10, 21, 0.72); border: 1px solid rgba(var(--accent-rgb), 0.22); font-size: 13px; color: var(--text-main);">
+              ${item}
+            </div>
+          `
+          )
+          .join('');
+
+        caseModalEl.classList.add('is-open');
+      }
+
+      function closeCaseModal() {
+        if (caseModalEl) caseModalEl.classList.remove('is-open');
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* 5. ПРИМЕНЕНИЕ ТЕМЫ И УПРАВЛЕНИЕ СТУДИЕЙ ТЕМЫ И КАРТИНОК             */
+      /* ------------------------------------------------------------------- */
+      function applyTheme() {
+        const rgb = hexToRgbString(appState.accentHex);
+        const factor = (appState.glowPower / 100).toFixed(2);
+        const upper = appState.accentHex.toUpperCase();
+
+        document.documentElement.setAttribute('data-tide', appState.tideMode);
+        document.documentElement.style.setProperty('--accent-hex', appState.accentHex);
+        document.documentElement.style.setProperty('--accent-rgb', rgb);
+        document.documentElement.style.setProperty('--glow-power', factor);
+
+        const colorInput = document.getElementById('studio-color-input');
+        const hexLabel = document.getElementById('studio-hex-label');
+        const heroHex = document.getElementById('hero-accent-hex');
+        const glowRange = document.getElementById('studio-glow-range');
+        const glowLabel = document.getElementById('studio-glow-label');
+
+        if (colorInput) colorInput.value = appState.accentHex;
+        if (hexLabel) hexLabel.textContent = upper;
+        if (heroHex) heroHex.textContent = upper;
+        if (glowRange) glowRange.value = String(appState.glowPower);
+        if (glowLabel) glowLabel.textContent = `${appState.glowPower}%`;
+
+        document.querySelectorAll('.preset-item').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.presetHex === appState.accentHex);
+        });
+
+        document.querySelectorAll('[data-tide-mode]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.tideMode === appState.tideMode);
+        });
+
+        refreshHeroArtwork();
+        renderProjects();
+      }
+
+      function renderStudioControls() {
+        const presetsList = document.getElementById('studio-presets-list');
+        if (presetsList) {
+          presetsList.innerHTML = COLOR_PRESETS.map(
+            (p) => `
+            <button type="button" class="preset-item" data-preset-hex="${p.hex}">
+              <span style="display: inline-flex; align-items: center; gap: 10px;">
+                <span class="preset-dot" style="background: ${p.hex}; box-shadow: 0 0 10px ${p.hex}88;"></span>
+                <span>${p.name}</span>
+              </span>
+              <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);">${p.hex.toUpperCase()}</span>
+            </button>
+          `
+          ).join('');
+        }
+
+        const slotsContainer = document.getElementById('visual-slots-container');
+        if (slotsContainer) {
+          const slotsMeta = [
+            { key: 'hero', title: 'Главный экран (Hero)' },
+            ...PROJECTS_DATA.map((p) => ({ key: p.slotKey, title: `Проект: ${p.title.split('—')[0].trim()}` }))
+          ];
+
+          slotsContainer.innerHTML = slotsMeta
+            .map((slotInfo) => {
+              const current = appState.visuals[slotInfo.key];
+              return `
+              <div class="visual-slot-card">
+                <div class="visual-slot-row">
+                  <strong style="font-size: 13px;">${slotInfo.title}</strong>
+                  <label class="file-upload-label">
+                    <span>Загрузить фото</span>
+                    <input type="file" accept="image/*" data-upload-slot="${slotInfo.key}" />
+                  </label>
+                </div>
+                <div class="visual-slot-row">
+                  <select class="field-select" style="padding: 8px 10px; font-size: 12px;" data-scene-select="${slotInfo.key}">
+                    ${ARTWORK_SCENES.map(
+                      (sc) => `<option value="${sc.id}" ${current.mode === 'scene' && current.sceneId === sc.id ? 'selected' : ''}>Сцена: ${sc.label}</option>`
+                    ).join('')}
+                    ${current.customDataUrl ? `<option value="__custom__" ${current.mode === 'custom' ? 'selected' : ''}>Загруженное изображение</option>` : ''}
+                  </select>
+                </div>
+              </div>
+            `;
+            })
+            .join('');
+        }
+      }
+
+      /* Открытие / закрытие панели Студии темы и картинок */
+      const studioDrawer = document.getElementById('studio-drawer');
+      const studioBackdrop = document.getElementById('studio-backdrop');
+
+      function openStudioDrawer() {
+        studioDrawer.classList.add('is-open');
+        studioBackdrop.classList.add('is-open');
+      }
+
+      function closeStudioDrawer() {
+        studioDrawer.classList.remove('is-open');
+        studioBackdrop.classList.remove('is-open');
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* 6. ИНТЕРАКТИВНЫЙ БРИФ И КОПИРОВАНИЕ ТЕКСТА ЗАЯВКИ                   */
+      /* ------------------------------------------------------------------- */
+      function buildBriefText() {
+        const name = document.getElementById('client-name').value.trim() || 'Не указано';
+        const contact = document.getElementById('client-contact').value.trim() || 'Не указан';
+        const type = document.getElementById('project-type').value;
+        const niche = document.getElementById('project-niche').value.trim() || 'Не указана';
+        const notes = document.getElementById('project-notes').value.trim() || 'Без дополнительных комментариев';
+
+        return [
+          'ЗАЯВКА НА РАЗРАБОТКУ САЙТА // Remodda studio',
+          `• Имя: ${name}`,
+          `• Контакт: ${contact}`,
+          `• Формат: ${type}`,
+          `• Ниша: ${niche}`,
+          `• Выбранный акцент: ${appState.accentHex.toUpperCase()} (${appState.tideMode === 'lunar' ? 'Лунный прилив' : 'Глубокая ночь'})`,
+          `• Пожелания: ${notes}`
+        ].join('\n');
+      }
+
+      function updateBriefPreview() {
+        const previewEl = document.getElementById('brief-live-preview');
+        if (previewEl) {
+          previewEl.textContent = buildBriefText();
+        }
+      }
+
+      function showBriefToast(msg) {
+        const toast = document.getElementById('brief-toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.add('is-visible');
+      }
+
+      function copyTextSafe(text) {
+        const helper = document.createElement('textarea');
+        helper.value = text;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          ok = false;
+        }
+        document.body.removeChild(helper);
+        return ok;
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* 7. ЖИВОЙ ОКЕАН НА CANVAS (ЖИВЫЕ ОБОИ: КАУСТИКИ, ТЕЧЕНИЯ, МЕДУЗЫ)   */
+      /* ------------------------------------------------------------------- */
+      function initLiveOceanWallpaper() {
+        const canvas = document.getElementById('ocean-wallpaper');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let width = 0;
+        let height = 0;
+        let dpr = 1;
+        let particles = [];
+        let jellyfish = [];
+        let scrollOffset = window.scrollY || 0;
+        const pointer = { x: -9999, y: -9999, active: false };
+
+        function makeParticle() {
+          const isBubble = Math.random() > 0.62;
+          return {
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: isBubble ? 1.6 + Math.random() * 2.8 : 1.0 + Math.random() * 2.2,
+            vy: isBubble ? -(0.28 + Math.random() * 0.55) : -(0.08 + Math.random() * 0.24),
+            vx: (Math.random() - 0.5) * 0.24,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.22 + Math.random() * 0.6,
+            isBubble
+          };
+        }
+
+        function makeJellyfish(idx, total) {
+          return {
+            x: ((idx + 0.5) / total) * width + (Math.random() - 0.5) * 90,
+            y: height * (0.28 + Math.random() * 0.52),
+            size: 18 + Math.random() * 16,
+            speedY: 0.14 + Math.random() * 0.18,
+            phase: Math.random() * Math.PI * 2,
+            driftAmp: 18 + Math.random() * 22
+          };
+        }
+
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = Math.max(1, window.innerWidth);
+          height = Math.max(1, window.innerHeight);
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const targetParticles = Math.min(115, Math.max(40, Math.floor((width * height) / 18500)));
+          if (particles.length === 0) {
+            particles = Array.from({ length: targetParticles }, makeParticle);
+          } else {
+            while (particles.length < targetParticles) particles.push(makeParticle());
+            if (particles.length > targetParticles) particles.length = targetParticles;
+          }
+
+          const targetJellies = width < 640 ? 2 : 4;
+          if (jellyfish.length !== targetJellies) {
+            jellyfish = Array.from({ length: targetJellies }, (_, i) => makeJellyfish(i, targetJellies));
+          }
+        }
+
+        function drawFrame(now) {
+          const t = now * 0.001;
+          const rgb = hexToRgbString(appState.accentHex);
+          const glow = Math.min(1.3, Math.max(0.25, appState.glowPower / 100));
+          const isLunar = appState.tideMode === 'lunar';
+
+          ctx.clearRect(0, 0, width, height);
+
+          /* Слой 1: Глубоководный фоновый градиент со светлыми лунными бликами сверху */
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+          if (isLunar) {
+            bgGrad.addColorStop(0, '#0c294d');
+            bgGrad.addColorStop(0.38, '#071830');
+            bgGrad.addColorStop(1, '#030a16');
+          } else {
+            bgGrad.addColorStop(0, '#071b33');
+            bgGrad.addColorStop(0.42, '#040f20');
+            bgGrad.addColorStop(1, '#02060e');
+          }
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, width, height);
+
+          /* Мягкое светлое пятно от поверхности воды (реагирует на скролл) */
+          const parallaxY = Math.min(120, scrollOffset * 0.08);
+          const surfaceGlow = ctx.createRadialGradient(
+            width * 0.52 + Math.sin(t * 0.25) * 60,
+            -40 - parallaxY * 0.4,
+            20,
+            width * 0.52,
+            height * 0.18,
+            Math.max(width, height) * 0.72
+          );
+          surfaceGlow.addColorStop(0, `rgba(224, 244, 255, ${isLunar ? 0.22 : 0.12})`);
+          surfaceGlow.addColorStop(0.45, `rgba(${rgb}, ${(isLunar ? 0.18 : 0.11) * glow})`);
+          surfaceGlow.addColorStop(1, 'rgba(3, 8, 17, 0)');
+          ctx.fillStyle = surfaceGlow;
+          ctx.fillRect(0, 0, width, height);
+
+          /* Слой 2: Переливающиеся световые каустики / лучи сверху */
+          ctx.save();
+          const rayCount = 5;
+          for (let i = 0; i < rayCount; i++) {
+            const baseX = width * (0.14 + i * 0.18) + Math.sin(t * 0.35 + i * 1.4) * 48;
+            const topW = 45 + (i % 3) * 28;
+            const botW = topW * 3.1;
+            const rayH = height * (0.68 + (i % 2) * 0.14);
+
+            const rayGrad = ctx.createLinearGradient(baseX, 0, baseX + 40, rayH);
+            const alphaTop = (isLunar ? 0.13 : 0.08) * glow;
+            rayGrad.addColorStop(0, `rgba(235, 248, 255, ${alphaTop.toFixed(3)})`);
+            rayGrad.addColorStop(0.45, `rgba(${rgb}, ${(alphaTop * 0.75).toFixed(3)})`);
+            rayGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+
+            ctx.fillStyle = rayGrad;
+            ctx.beginPath();
+            ctx.moveTo(baseX - topW * 0.5, 0);
+            ctx.lineTo(baseX + topW * 0.5, 0);
+            ctx.lineTo(baseX + botW * 0.5 + 60, rayH);
+            ctx.lineTo(baseX - botW * 0.5 + 60, rayH);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+
+          /* Слой 3: Полупрозрачные глубинные медузы */
+          for (let j = 0; j < jellyfish.length; j++) {
+            const jf = jellyfish[j];
+            if (!reducedMotion) {
+              jf.phase += 0.024;
+              jf.y -= jf.speedY;
+              if (jf.y < -80) {
+                jf.y = height + 80;
+                jf.x = Math.random() * width;
+              }
+            }
+            const pulse = Math.sin(jf.phase);
+            const rx = jf.size * (1 + pulse * 0.12);
+            const ry = jf.size * (0.72 - pulse * 0.08);
+            const jx = jf.x + Math.sin(jf.phase * 0.45) * jf.driftAmp;
+            const jy = jf.y - (scrollOffset * 0.05) % 90;
+
+            ctx.save();
+            ctx.translate(jx, jy);
+            ctx.strokeStyle = `rgba(${rgb}, ${(0.28 * glow).toFixed(3)})`;
+            ctx.fillStyle = `rgba(${rgb}, ${(0.07 * glow).toFixed(3)})`;
+            ctx.lineWidth = 1.4;
+
+            /* Купол медузы */
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, Math.PI, 0, false);
+            ctx.quadraticCurveTo(0, ry * 0.35, -rx, 0);
+            ctx.fill();
+            ctx.stroke();
+
+            /* Тонкие щупальца */
+            for (let k = -2; k <= 2; k++) {
+              const tx = k * (rx * 0.32);
+              const sway = Math.sin(jf.phase + k) * 6;
+              ctx.beginPath();
+              ctx.moveTo(tx, ry * 0.12);
+              ctx.quadraticCurveTo(tx + sway, ry * 0.9, tx - sway * 0.6, ry * 1.75);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          /* Слой 4: Плавные волны на горизонте и глубине */
+          const waveConfigs = [
+            { yBase: height * 0.78, amp: 18, freq: 0.0042, speed: 0.55, fillAlpha: 0.06, strokeAlpha: 0.24 },
+            { yBase: height * 0.87, amp: 24, freq: 0.0033, speed: -0.42, fillAlpha: 0.1, strokeAlpha: 0.45 }
+          ];
+
+          waveConfigs.forEach((w, idx) => {
+            const yShift = w.yBase - Math.min(45, scrollOffset * (0.02 + idx * 0.015));
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 24; x += 24) {
+              const y =
+                yShift +
+                Math.sin(x * w.freq + t * w.speed + idx) * w.amp +
+                Math.cos(x * w.freq * 0.5 - t * w.speed * 0.7) * (w.amp * 0.4);
+              ctx.lineTo(x, y);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+
+            ctx.fillStyle = `rgba(${rgb}, ${(w.fillAlpha * glow).toFixed(3)})`;
+            ctx.fill();
+
+            ctx.strokeStyle = `rgba(${rgb}, ${(w.strokeAlpha * glow).toFixed(3)})`;
+            ctx.lineWidth = idx === 1 ? 1.8 : 1.1;
+            ctx.stroke();
+          });
+
+          /* Слой 5: Биолюминесцентные частицы и пузырьки с откликом на курсор */
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            if (!reducedMotion) {
+              p.phase += 0.018;
+              p.x += p.vx + Math.sin(p.phase) * 0.18;
+              p.y += p.vy;
+
+              if (pointer.active) {
+                const dx = p.x - pointer.x;
+                const dy = p.y - pointer.y;
+                const distSq = dx * dx + dy * dy;
+                const rad = 140;
+                if (distSq > 1 && distSq < rad * rad) {
+                  const dist = Math.sqrt(distSq);
+                  const push = (1 - dist / rad) * 0.8;
+                  p.x += (dx / dist) * push;
+                  p.y += (dy / dist) * push;
+                }
+              }
+
+              if (p.y < -14) {
+                p.y = height + 14;
+                p.x = Math.random() * width;
+              }
+              if (p.x < -14) p.x = width + 14;
+              if (p.x > width + 14) p.x = -14;
+            }
+
+            const twinkle = 0.72 + 0.28 * Math.sin(t * 2.1 + p.phase);
+            const alpha = Math.min(0.95, p.alpha * twinkle * glow);
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            if (p.isBubble) {
+              ctx.strokeStyle = `rgba(235, 248, 255, ${(alpha * 0.85).toFixed(3)})`;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
+              ctx.shadowBlur = 9 * glow;
+              ctx.shadowColor = `rgba(${rgb}, ${(0.75 * glow).toFixed(3)})`;
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            }
+          }
+
+          if (!reducedMotion) {
+            window.requestAnimationFrame(drawFrame);
+          }
+        }
+
+        window.addEventListener('mousemove', (e) => {
+          pointer.x = e.clientX;
+          pointer.y = e.clientY;
+          pointer.active = true;
+        }, { passive: true });
+
+        window.addEventListener('mouseleave', () => {
+          pointer.active = false;
+        });
+
+        window.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches.length > 0) {
+            pointer.x = e.touches[0].clientX;
+            pointer.y = e.touches[0].clientY;
+            pointer.active = true;
+          }
+        }, { passive: true });
+
+        window.addEventListener('scroll', () => {
+          scrollOffset = window.scrollY || 0;
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+          resize();
+          if (reducedMotion) drawFrame(0);
+        });
+
+        resize();
+        drawFrame(0);
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* 8. СОБЫТИЯ ИНТЕРФЕЙСА И ИНИЦИАЛИЗАЦИЯ                               */
+      /* ------------------------------------------------------------------- */
+      loadState();
+      renderStudioControls();
+      applyTheme();
+      updateBriefPreview();
+      initLiveOceanWallpaper();
+
+      document.getElementById('current-year').textContent = String(new Date().getFullYear());
+
+      /* Открытие / закрытие Студии темы */
+      document.getElementById('studio-fab-btn').addEventListener('click', openStudioDrawer);
+      document.getElementById('header-studio-btn').addEventListener('click', openStudioDrawer);
+      document.getElementById('hero-customize-trigger').addEventListener('click', openStudioDrawer);
+      document.getElementById('close-studio-btn').addEventListener('click', closeStudioDrawer);
+      studioBackdrop.addEventListener('click', closeStudioDrawer);
+
+      /* Изменение произвольного цвета */
+      document.getElementById('studio-color-input').addEventListener('input', (e) => {
+        appState.accentHex = normalizeHex(e.target.value);
+        saveState();
+        applyTheme();
+        updateBriefPreview();
+      });
+
+      /* Выбор готового пресета */
+      document.getElementById('studio-presets-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-preset-hex]');
+        if (!btn) return;
+        appState.accentHex = normalizeHex(btn.dataset.presetHex);
+        saveState();
+        applyTheme();
+        updateBriefPreview();
+      });
+
+      /* Ползунок силы свечения */
+      document.getElementById('studio-glow-range').addEventListener('input', (e) => {
+        appState.glowPower = Number(e.target.value) || 78;
+        saveState();
+        applyTheme();
+      });
+
+      /* Переключатель освещения океана */
+      document.querySelectorAll('[data-tide-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.tideMode = btn.dataset.tideMode;
+          saveState();
+          applyTheme();
+          updateBriefPreview();
+        });
+      });
+
+      /* Переключение встроенных SVG-сцен для обложек */
+      document.getElementById('visual-slots-container').addEventListener('change', (e) => {
+        const select = e.target.closest('[data-scene-select]');
+        if (select) {
+          const slotKey = select.dataset.sceneSelect;
+          const val = select.value;
+          if (val === '__custom__') {
+            appState.visuals[slotKey].mode = 'custom';
+          } else {
+            appState.visuals[slotKey].mode = 'scene';
+            appState.visuals[slotKey].sceneId = val;
+          }
+          saveState();
+          applyTheme();
+          return;
+        }
+
+        const fileInput = e.target.closest('[data-upload-slot]');
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+          const slotKey = fileInput.dataset.uploadSlot;
+          const file = fileInput.files[0];
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              appState.visuals[slotKey].mode = 'custom';
+              appState.visuals[slotKey].customDataUrl = reader.result;
+              saveState();
+              renderStudioControls();
+              applyTheme();
+            }
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      /* Полный сброс темы и обложек */
+      document.getElementById('reset-studio-btn').addEventListener('click', () => {
+        appState = structuredClone(DEFAULT_STATE);
+        saveState();
+        renderStudioControls();
+        applyTheme();
+        updateBriefPreview();
+      });
+
+      /* Фильтрация проектов */
+      document.querySelectorAll('[data-project-filter]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          activeProjectFilter = chip.dataset.projectFilter;
+          document.querySelectorAll('[data-project-filter]').forEach((c) => {
+            c.classList.toggle('is-active', c === chip);
+          });
+          renderProjects();
+        });
+      });
+
+      /* Открытие модального окна кейса */
+      document.getElementById('projects-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-case]');
+        if (btn) {
+          openCaseModal(btn.dataset.openCase);
+        }
+      });
+
+      document.getElementById('close-case-modal').addEventListener('click', closeCaseModal);
+      caseModalEl.addEventListener('click', (e) => {
+        if (e.target === caseModalEl) closeCaseModal();
+      });
+
+      document.getElementById('modal-order-similar').addEventListener('click', () => {
+        if (currentModalProject) {
+          const notesEl = document.getElementById('project-notes');
+          if (notesEl) {
+            notesEl.value = `Ориентир по стилю и структуре: кейс «${currentModalProject.title}».`;
+          }
+          updateBriefPreview();
+        }
+        closeCaseModal();
+        document.getElementById('brief').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      /* Выбор тарифа подставляет его в форму */
+      document.querySelectorAll('[data-select-plan]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const select = document.getElementById('project-type');
+          if (select) {
+            select.value = btn.dataset.selectPlan;
+            updateBriefPreview();
+          }
+          document.getElementById('brief').scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+
+      /* Живое обновление брифа и отправка/копирование */
+      ['client-name', 'client-contact', 'project-type', 'project-niche', 'project-notes'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', updateBriefPreview);
+          el.addEventListener('change', updateBriefPreview);
+        }
+      });
+
+      document.getElementById('brief-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        updateBriefPreview();
+        const copied = copyTextSafe(buildBriefText());
+        showBriefToast(
+          copied
+            ? 'Заявка сформирована, а текст брифа сразу скопирован в буфер обмена — можно вставлять в Telegram.'
+            : 'Заявка сформирована справа. Нажмите «Скопировать текст брифа», чтобы перенести её в мессенджер.'
+        );
+      });
+
+      document.getElementById('copy-brief-btn').addEventListener('click', () => {
+        const copied = copyTextSafe(buildBriefText());
+        showBriefToast(
+          copied
+            ? 'Текст брифа скопирован в буфер обмена.'
+            : 'Не удалось скопировать автоматически — выделите текст в окне предпросмотра.'
+        );
+      });
+
+      /* Закрытие модалок по Escape */
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeStudioDrawer();
+          closeCaseModal();
+        }
+      });
+
+      /* Плавное появление блоков при скролле */
+      const revealNodes = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const obs = new IntersectionObserver(
+          (entries, observer) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.1 }
+        );
+        revealNodes.forEach((node) => obs.observe(node));
+      } else {
+        revealNodes.forEach((node) => node.classList.add('is-visible'));
+      }
+    })();
+  </script>
+</body>
+</html>
